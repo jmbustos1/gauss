@@ -1,0 +1,93 @@
+version: '3.8'
+
+services:
+  # Broker MQTT
+  mosquitto:
+    image: eclipse-mosquitto:latest
+    container_name: vehicle_mosquitto
+    ports:
+      - "1883:1883"
+      - "9001:9001"
+    volumes:
+      - ./mosquitto/config:/mosquitto/config
+      - ./mosquitto/data:/mosquitto/data
+      - ./mosquitto/log:/mosquitto/log
+    networks:
+      - vehicle_network
+
+  # Redis para desacoplamiento
+  redis:
+    image: redis:7-alpine
+    container_name: vehicle_redis
+    ports:
+      - "6379:6379"
+    networks:
+      - vehicle_network
+
+  # MongoDB para datos de vehículos
+  mongodb:
+    image: mongo:6
+    container_name: vehicle_mongodb
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: vehicle_admin
+      MONGO_INITDB_ROOT_PASSWORD: vehicle_password
+      MONGO_INITDB_DATABASE: vehicle_data
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+      - ./scripts/mongo-init.js:/docker-entrypoint-initdb.d/mongo-init.js:ro
+    networks:
+      - vehicle_network
+
+  # PostgreSQL para datos relacionales
+  postgres:
+    image: postgres:15
+    container_name: vehicle_postgres
+    environment:
+      POSTGRES_DB: vehicle_db
+      POSTGRES_USER: vehicle_user
+      POSTGRES_PASSWORD: vehicle_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./scripts/init-simple.sql:/docker-entrypoint-initdb.d/init-simple.sql:ro
+    networks:
+      - vehicle_network
+
+  # MQTT Subscriber (reemplaza al TCP server)
+  mqtt-subscriber:
+    build: ./backend/mqtt-subscriber-minimal
+    container_name: vehicle_mqtt_subscriber
+    environment:
+      MQTT_BROKER: mosquitto:1883
+      REDIS_URL: redis:6379
+    depends_on:
+      - mosquitto
+      - redis
+    networks:
+      - vehicle_network
+
+  # Worker (similar al original pero para vehículos)
+  vehicle-worker:
+    build: ./backend/vehicle-worker-minimal
+    container_name: vehicle_worker
+    environment:
+      REDIS_URL: redis:6379
+      MONGODB_URL: mongodb://vehicle_admin:vehicle_password@mongodb:27017/vehicle_data?authSource=admin
+      MQTT_BROKER: mosquitto:1883
+    depends_on:
+      - redis
+      - mongodb
+      - mosquitto
+    networks:
+      - vehicle_network
+
+volumes:
+  mongodb_data:
+  postgres_data:
+
+networks:
+  vehicle_network:
+    driver: bridge

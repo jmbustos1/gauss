@@ -1,0 +1,37 @@
+# Logs
+*.log
+mosquitto/log/
+mosquitto/data/
+
+# Docker volumes
+mongodb_data/
+postgres_data/
+
+# Go
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
